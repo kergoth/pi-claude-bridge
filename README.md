@@ -71,6 +71,7 @@ Create `~/.pi/agent/claude-bridge.json`
 - `systemPromptPreset` - Claude Code's own system prompt goes in front, with pi's whole prompt appended (default `"claude_code"`). Set to `false` to make pi's prompt the whole system prompt.
 - `pathToClaudeCodeExecutable` - path to the `claude` binary. Useful if your OS/filesystem has the SDK's bundled musl/glibc binaries in a place where they can't run. For example, with Nix you can set the binary to `"/home/you/.nix-profile/bin/claude"`.
 - `forceTwoHundredK` - array of model ids to pin to 200K context (bare id, no `[1m]` suffix). Use if pi-ai declares a model at 1M but Claude Code won't serve it on your plan.
+- `contextCap` - object mapping model ids to a maximum window in tokens, e.g. `{ "claude-sonnet-5-5": 272000 }`. The bridge still requests the `[1m]` id, but pi registers the lower window, so its status bar and auto-compaction threshold act on it. Use it to compact a 1M model earlier without giving up the larger entitlement (`forceTwoHundredK` only offers 200K). A cap at or above the served window has no effect; with `forceTwoHundredK` the lower value wins. Entries that are not positive integers are ignored.
 - `plan` - set to `"max"` on a Max (or Team Premium/Enterprise) plan to run Opus 4.6 with 1M context (default `"pro"`).
 - `longContextExtraUsage` - set to `true` to run Opus 4.6 (on Pro) and Sonnet 4.6 with 1M context, billed through Extra Usage.
 

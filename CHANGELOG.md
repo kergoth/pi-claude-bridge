@@ -73,6 +73,7 @@
 - **Fix: bash default timeout broke the prompt cache on rebuild (#203)** — The 120s default now applies when the command runs instead of being saved in pi's history, so rebuilt sessions match Claude Code's. A `background: true` call does not receive the default. Thanks @cad0p, @superninjv and @vindavs.
 - **Bump: Claude Agent SDK 0.3.308 (Claude Code 2.1.308)** — Claude Code's new per-request log in session files is turned off; it made them about a third larger.
 - **Debug: opt-in cache trace** — `CLAUDE_BRIDGE_TRACE_DIR` logs session decisions to help diagnose prompt-cache loss. See `diag/CACHE.md`.
+- **Add: `provider.contextCap` registers a lower context window per model** — Pi compacts when context exceeds the registered window minus its reserve, so a 1M model otherwise compacts near 984K. `contextCap` (model id to token count) keeps the `[1m]` request but registers the cap, so compaction starts earlier; `forceTwoHundredK` only offered 200K. The "1M" label now appears only when the registered window is exactly 1M.
 
 ## 0.9.3 — 2026-10-13
 

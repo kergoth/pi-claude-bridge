@@ -39,6 +39,9 @@ export interface Config {
 		// off, making pi's prompt the whole system prompt. Any other value is a startup
 		// error. Loaded config holds "claude_code" when on and omits the key when off.
 		systemPromptPreset?: "claude_code" | false | null;
+		// Per-model ceiling (tokens) on the window pi registers, e.g.
+		// { "claude-sonnet-5-5": 272000 }. Makes pi compact earlier than the served window.
+		contextCap?: Record<string, number>;
 	};
 }
 
