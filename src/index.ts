@@ -759,6 +759,9 @@ export const __test = {
 		rateLimitWarnings.clear();
 		warnedUnplannedOverage = false;
 	},
+	setPiEvents(events: { emit(channel: string, data: unknown): void } | null) {
+		piEvents = events;
+	},
 	toBridgeContext,
 	isolatedStreamFn,
 	effortForReasoning,
@@ -836,6 +839,7 @@ setTraceNotifier((message) => {
 	debug(message);
 	piUI?.notify(message, "error");
 });
+let piEvents: { emit(channel: string, data: unknown): void } | null = null;
 const activeQueryContexts = new Set<QueryContext>();
 
 // Whoever had the old askClaude setting on lost the tool on upgrade. Warned at most once
@@ -1577,6 +1581,15 @@ async function consumeQuery(
 		if (message.type === "rate_limit_event") {
 			const info = message.rate_limit_info;
 			debug("consumeQuery: rate_limit_event", JSON.stringify(info).slice(0, 300));
+			if (["allowed", "allowed_warning", "rejected"].includes(info?.status)) {
+				const normalized = {
+					status: info.status,
+					...(Number.isFinite(info.utilization) ? { utilization: info.utilization } : {}),
+					...(typeof info.rateLimitType === "string" ? { rateLimitType: info.rateLimitType } : {}),
+					...(Number.isFinite(info.resetsAt) ? { resetsAt: info.resetsAt } : {}),
+				};
+				piEvents?.emit("claude-bridge/rate-limit/v1", normalized);
+			}
 			if (info) queryCtx.heldRateLimit = info;
 			await reportHeldRateLimit(queryCtx, model);
 			if (wasAborted() || queryCtx.discarded) break;
@@ -2319,6 +2332,7 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 // --- Extension registration ---
 
 export default function (pi: ExtensionAPI) {
+	piEvents = pi.events;
 	const config = loadConfig();
 	debug(`bridge: version=${BRIDGE_VERSION} sdk=${packageVersion("@anthropic-ai/claude-agent-sdk")} pi=${PI_VERSION}`);
 	debug("loadConfig:", JSON.stringify(config));
