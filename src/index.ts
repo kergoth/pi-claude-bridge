@@ -26,7 +26,7 @@ import { createToolServer } from "./mcp-server.js";
 import { nonSystemMessages, toBridgeContext } from "./transcript.js";
 import { forgetSessionCwd, rememberSessionCwd, rememberSummarySession, sessionCwdFor, summarySessionFor } from "./session-cwd.js";
 import { updateUsage, type SdkUsage } from "./usage.js";
-import { rateLimitResponse } from "./rate-limit.js";
+import { rateLimitResponse, type RateLimitInfo } from "./rate-limit.js";
 import { BRIDGE_VERSION, packageVersion, setTraceNotifier, traceAssertReady, traceEvent, traceId, traceInput, traceQueryStart, traceSignalId, traceSnapshot, traceStrict } from "./cache-trace.js";
 import { DEBUG, debug, makeCliDebugOptions, moduleInstanceId } from "./debug.js";
 import { bundledClaudeExecutable, CC_CHILD_ENV, ccChildEnv, CLAUDE_MD_EXCLUDES, errorMessage, REASONING_TO_EFFORT, resultErrorText } from "./cc-child.js";
@@ -330,6 +330,19 @@ function extractUserPromptBlocks(messages: Context["messages"]): PromptBlock[] |
 	}
 	debug(`extractUserPromptBlocks: ${turn.length} msgs in turn, ${blocks.length} blocks, types=${blocks.map((b) => b.type).join(",")}`);
 	return hasImage ? blocks : null;
+}
+
+// Account-wide utilization for every window the SDK reports, so consumers see the weekly
+// cap on turns whose headline rateLimitType is the five-hour window. Only plain numbers
+// are copied out; the rest of unifiedWindows is not ours to publish.
+function normalizeUnifiedWindows(raw: unknown): Record<string, { utilization: number; resetsAt?: number }> | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const out: Record<string, { utilization: number; resetsAt?: number }> = {};
+	for (const [id, w] of Object.entries(raw as Record<string, any>)) {
+		if (!Number.isFinite(w?.utilization)) continue;
+		out[id] = { utilization: w.utilization, ...(Number.isFinite(w.resetsAt) ? { resetsAt: w.resetsAt } : {}) };
+	}
+	return Object.keys(out).length ? out : undefined;
 }
 
 /** Name a failure as a rate limit when a rejection preceded it.
@@ -1588,7 +1601,8 @@ async function consumeQuery(
 					...(typeof info.rateLimitType === "string" ? { rateLimitType: info.rateLimitType } : {}),
 					...(Number.isFinite(info.resetsAt) ? { resetsAt: info.resetsAt } : {}),
 				};
-				piEvents?.emit("claude-bridge/rate-limit/v1", normalized);
+				const windows = normalizeUnifiedWindows((info as RateLimitInfo).unifiedWindows);
+				piEvents?.emit("claude-bridge/rate-limit/v1", windows ? { ...normalized, windows } : normalized);
 			}
 			if (info) queryCtx.heldRateLimit = info;
 			await reportHeldRateLimit(queryCtx, model);
